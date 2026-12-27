@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PixRana</title>
+<style>
+body{font-family:sans-serif;max-width:400px;margin:auto;padding:16px}
+input,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;font-size:16px}
+button{background:#1557d6;color:#fff;border:0;border-radius:8px}
+</style>
+</head>
+<body>
+<h1>PixRana</h1>
+<p id="msg"></p>
+<div id="auth">
+<input id="email" type="email" placeholder="Email">
+<input id="pass" type="password" placeholder="Password (අකුරු 6+)">
+<button id="up">Account හදන්න</button>
+<button id="in">Login</button>
+</div>
+<div id="profile" hidden>
+<input id="name" placeholder="සම්පූර්ණ නම">
+<input id="village" placeholder="ගම">
+<input id="age" type="number" placeholder="වයස (18+)">
+<input id="post" placeholder="Postal code">
+<button id="save">Save</button>
+<button id="out">Logout</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const db = supabase.createClient(
+  'https://cyiuniiuxvzfjeloctfr.supabase.co',
+  'sb_publishable_a72pu1ucYXAD0eVWxC95Aw_El1QHxOA');
+const $ = id => document.getElementById(id);
+const say = t => $('msg').textContent = t;
+const show = user => { $('auth').hidden = !!user; $('profile').hidden = !user; };
+async function auth(method){
+  say('ටිකක් ඉන්න...');
+  const {data, error} = await db.auth[method]({email:$('email').value.trim(), password:$('pass').value});
+  if (error) return say(error.message);
+  show(data.session);
+  say(data.session ? 'ඇතුල් වුණා!' : 'Email එක බලලා confirm කරන්න.');
+}
+$('up').onclick = () => auth('signUp');
+$('in').onclick = () => auth('signInWithPassword');
+$('out').onclick = async () => { await db.auth.signOut(); location.reload(); };
+$('save').onclick = async () => {
+  const name = $('name').value.trim(), age = +$('age').value;
+  if (!name) return say('නම දාන්න.');
+  if (age < 18) return say('වයස 18 හෝ ඊට වැඩි විය යුතුයි.');
+  const {data:{user}} = await db.auth.getUser();
+  let {error} = await db.from('profiles').upsert({id:user.id, full_name:name});
+  if (!error) ({error} = await db.from('private_info').upsert(
+    {id:user.id, village:$('village').value, age, postal_code:$('post').value}));
+  say(error ? error.message : 'Save වුණා!');
+};
+db.auth.getSession().then(({data}) => show(data.session));
+</script>
+</body>
+</html>
